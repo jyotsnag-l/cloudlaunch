@@ -1,0 +1,29 @@
+#!/bin/bash
+# Runs once, when the server first starts
+set -eux
+apt-get update
+apt-get install -y docker.io git curl
+git clone "${repo_url}" /opt/cloudlaunch
+install -m 755 /opt/cloudlaunch/scripts/deploy.sh /usr/local/bin/cloudlaunch-deploy
+
+cat > /etc/systemd/system/cloudlaunch.service <<'UNIT'
+[Unit]
+Description=Deploy CloudLaunch
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cloudlaunch-deploy
+StandardOutput=journal+console
+UNIT
+
+cat > /etc/systemd/system/cloudlaunch.timer <<'UNIT'
+[Unit]
+Description=Check for a new release every minute
+[Timer]
+OnBootSec=30
+OnUnitInactiveSec=60
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now cloudlaunch.timer

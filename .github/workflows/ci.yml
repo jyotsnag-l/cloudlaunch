@@ -1,0 +1,17 @@
+name: test-and-release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests
+        run: python3 -m unittest -v
+      - name: Check the image builds
+        run: docker build -t cloudlaunch .
+      - name: Mark this commit as ready to deploy
+        run: git push --force origin HEAD:refs/heads/release
