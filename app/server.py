@@ -9,7 +9,7 @@ VERSION = os.getenv("APP_VERSION", "local")
 def route(path):
     """Return (status code, content type, body) for a request path."""
     if path == "/":
-        html = f"<h1>CloudLaunch is live</h1><p>Version: {VERSION}</p>"
+        html = f"<h1>CloudLaunch is live on AWS </h1><p>Version: {VERSION}</p>"
         return 200, "text/html", html
     if path == "/health":
         return 200, "application/json", json.dumps({"status": "ok", "version": VERSION})
