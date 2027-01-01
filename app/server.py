@@ -4,12 +4,14 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = os.getenv("APP_VERSION", "local")
+SERVER = os.getenv("SERVER_NAME", "my-laptop")
 
 
 def route(path):
     """Return (status code, content type, body) for a request path."""
     if path == "/":
-        html = f"<h1>CloudLaunch is live on AWS </h1><p>Version: {VERSION}</p>"
+        html = (f"<h1>CloudLaunch is live on AWS</h1>"
+                f"<p>Version: {VERSION}</p><p>Served by: {SERVER}</p>")
         return 200, "text/html", html
     if path == "/health":
         return 200, "application/json", json.dumps({"status": "ok", "version": VERSION})

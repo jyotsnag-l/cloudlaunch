@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs on the server every minute. Deploys new commits from the "release" branch.
+# Runs on each server every minute. Deploys new commits from the "release" branch.
 set -u
 cd /opt/cloudlaunch || exit 1
 
@@ -11,7 +11,7 @@ LAST=$(cat /var/lib/cloudlaunch.last 2>/dev/null || true)
 start() {
   docker rm -f web >/dev/null 2>&1
   docker run -d --name web --restart unless-stopped \
-    -p 80:8000 -e APP_VERSION="$1" "cloudlaunch:$1" >/dev/null
+    -p 80:8000 -e APP_VERSION="$1" -e SERVER_NAME="$(hostname)" "cloudlaunch:$1" >/dev/null
 }
 
 healthy() {

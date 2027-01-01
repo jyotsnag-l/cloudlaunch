@@ -16,14 +16,24 @@ variable "repo_url" {
   type        = string
 }
 
-# Latest Ubuntu 24.04 image
+locals {
+  zones = toset(["ap-south-1a", "ap-south-1b"])
+}
+
 data "aws_ssm_parameter" "ubuntu" {
   name = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
 }
 
-# Firewall: only web traffic in. No remote login port.
-resource "aws_security_group" "web" {
-  name_prefix = "cloudlaunch-"
+# The ready-made network in your account: one subnet in each zone
+data "aws_subnet" "zone" {
+  for_each          = local.zones
+  availability_zone = each.key
+  default_for_az    = true
+}
+
+# Firewall 1: anyone can reach the load balancer
+resource "aws_security_group" "lb" {
+  name_prefix = "cloudlaunch-lb-"
 
   ingress {
     from_port   = 80
@@ -40,11 +50,33 @@ resource "aws_security_group" "web" {
   }
 }
 
+# Firewall 2: only the load balancer can reach the servers
+resource "aws_security_group" "web" {
+  name_prefix = "cloudlaunch-web-"
+
+  ingress {
+    from_port       = 80
+    to_port         = 80
+    protocol        = "tcp"
+    security_groups = [aws_security_group.lb.id]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+# One server in each zone
 resource "aws_instance" "web" {
+  for_each                    = local.zones
   ami                         = data.aws_ssm_parameter.ubuntu.value
   instance_type               = "t3.micro"
+  subnet_id                   = data.aws_subnet.zone[each.key].id
   vpc_security_group_ids      = [aws_security_group.web.id]
-  associate_public_ip_address = true
+  associate_public_ip_address = true # needed to download Docker and your code
   user_data                   = templatefile("${path.module}/setup.sh.tftpl", { repo_url = var.repo_url })
   user_data_replace_on_change = true
 
@@ -53,7 +85,7 @@ resource "aws_instance" "web" {
   }
 
   tags = {
-    Name = "cloudlaunch"
+    Name = "cloudlaunch-${each.key}"
   }
 
   lifecycle {
@@ -61,6 +93,49 @@ resource "aws_instance" "web" {
   }
 }
 
+resource "aws_lb" "web" {
+  name               = "cloudlaunch"
+  load_balancer_type = "application"
+  security_groups    = [aws_security_group.lb.id]
+  subnets            = [for s in data.aws_subnet.zone : s.id]
+}
+
+# The group of servers, and how to tell whether each one works
+resource "aws_lb_target_group" "web" {
+  name     = "cloudlaunch"
+  port     = 80
+  protocol = "HTTP"
+  vpc_id   = data.aws_subnet.zone["ap-south-1a"].vpc_id
+
+  deregistration_delay = 30
+
+  health_check {
+    path                = "/health"
+    interval            = 10
+    timeout             = 5
+    healthy_threshold   = 2
+    unhealthy_threshold = 2
+  }
+}
+
+resource "aws_lb_target_group_attachment" "web" {
+  for_each         = aws_instance.web
+  target_group_arn = aws_lb_target_group.web.arn
+  target_id        = each.value.id
+  port             = 80
+}
+
+resource "aws_lb_listener" "http" {
+  load_balancer_arn = aws_lb.web.arn
+  port              = 80
+  protocol          = "HTTP"
+
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.web.arn
+  }
+}
+
 output "website" {
-  value = "http://${aws_instance.web.public_ip}"
+  value = "http://${aws_lb.web.dns_name}"
 }
