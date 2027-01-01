@@ -6,6 +6,13 @@ apt-get install -y docker.io git curl
 git clone "${repo_url}" /opt/cloudlaunch
 install -m 755 /opt/cloudlaunch/scripts/deploy.sh /usr/local/bin/cloudlaunch-deploy
 
+# Where the database is. No password is written here.
+cat > /etc/cloudlaunch.env <<'CONF'
+DB_HOST=${db_host}
+DB_SECRET_ARN=${secret_arn}
+REGION=ap-south-1
+CONF
+
 cat > /etc/systemd/system/cloudlaunch.service <<'UNIT'
 [Unit]
 Description=Deploy CloudLaunch
