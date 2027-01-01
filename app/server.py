@@ -12,7 +12,7 @@ def route(path):
         html = f"<h1>CloudLaunch is live on AWS </h1><p>Version: {VERSION}</p>"
         return 200, "text/html", html
     if path == "/health":
-        return 500, "application/json", json.dumps({"status": "ok", "version": VERSION})
+        return 200, "application/json", json.dumps({"status": "ok", "version": VERSION})
     return 404, "text/plain", "Not found"
 
 
