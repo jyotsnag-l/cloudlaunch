@@ -4,4 +4,4 @@ COPY app ./app
 # Run as a normal user, not the administrator
 USER nobody
 EXPOSE 8000
-CMD ["python", "-m", "app.server"]
+CMD ["python", "-m", "app.missing"]
