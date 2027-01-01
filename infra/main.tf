@@ -77,12 +77,20 @@ resource "aws_instance" "web" {
   subnet_id                   = data.aws_subnet.zone[each.key].id
   vpc_security_group_ids      = [aws_security_group.web.id]
   associate_public_ip_address = true # needed to download Docker and your code
-  user_data                   = templatefile("${path.module}/setup.sh.tftpl", { repo_url = var.repo_url })
+  iam_instance_profile        = aws_iam_instance_profile.web.name
+  user_data = templatefile("${path.module}/setup.sh.tftpl", {
+    repo_url   = var.repo_url
+    db_host    = aws_db_instance.db.address
+    secret_arn = aws_db_instance.db.master_user_secret[0].secret_arn
+  })
   user_data_replace_on_change = true
 
   metadata_options {
     http_tokens = "required"
+    http_put_response_hop_limit = 2 # lets the container use the server's permission
   }
+
+  depends_on = [aws_iam_role_policy.read_secret]
 
   tags = {
     Name = "cloudlaunch-${each.key}"
