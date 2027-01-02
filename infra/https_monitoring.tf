@@ -66,14 +66,14 @@ locals {
 resource "aws_cloudwatch_metric_alarm" "unhealthy" {
   alarm_name          = "cloudlaunch-server-unhealthy"
   namespace           = "AWS/ApplicationELB"
-  metric_name         = "HealthyHostCount"
+  metric_name         = "UnHealthyHostCount"
   dimensions          = local.lb_dimensions
-  statistic           = "Minimum"
+  statistic           = "Maximum"
   period              = 60
   evaluation_periods  = 1
-  threshold           = 2
-  comparison_operator = "LessThanThreshold"
-  treat_missing_data  = "breaching"
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.alerts.arn]
   ok_actions          = [aws_sns_topic.alerts.arn]
 }
