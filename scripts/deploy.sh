@@ -11,6 +11,7 @@ LAST=$(cat /var/lib/cloudlaunch.last 2>/dev/null || true)
 start() {
   docker rm -f web >/dev/null 2>&1
   docker run -d --name web --restart unless-stopped \
+    --env-file /etc/cloudlaunch.env \
     -p 80:8000 -e APP_VERSION="$1" -e SERVER_NAME="$(hostname)" "cloudlaunch:$1" >/dev/null
 }
 
